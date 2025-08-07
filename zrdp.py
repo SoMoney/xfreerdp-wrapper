@@ -2,12 +2,12 @@
 """
 ZRDP, an XFreeRDP GUI Wrapper with Color Preferences and Smartcard Support.
 Package: zrdp
-Version: 1.0.1.1
+Version: 1.0.1.3
 Author: Michael Zietlow
 """
 
 import tkinter as tk
-from tkinter import ttk, messagebox, simpledialog
+from tkinter import ttk, messagebox, simpledialog, filedialog
 import json
 import os
 import subprocess
@@ -19,45 +19,270 @@ import tkinter.font as tkfont
 from tkinter import Canvas
 import re
 
-class GradientFrame(tk.Canvas):
-    """Custom widget for gradient background"""
-    def __init__(self, parent, color1="#25273A", color2="#1A1A2E", **kwargs):
-        super().__init__(parent, **kwargs)
-        self.color1 = color1
-        self.color2 = color2
-        self.bind("<Configure>", self._draw_gradient)
-
-    def _draw_gradient(self, event=None):
-        self.delete("gradient")
-        width = self.winfo_width()
-        height = self.winfo_height()
-        for i in range(height):
-            r1, g1, b1 = self.winfo_rgb(self.color1)
-            r2, g2, b2 = self.winfo_rgb(self.color2)
-            r = int(r1 + (r2 - r1) * i / height) >> 8
-            g = int(g1 + (g2 - g1) * i / height) >> 8
-            b = int(b1 + (b2 - b1) * i / height) >> 8
-            color = f"#{r:02x}{g:02x}{b:02x}"
-            self.create_line(0, i, width, i, fill=color, tags="gradient")
+class Theme:
+    """Centralized theme management system"""
+    
+    THEMES = {
+        "Dark Professional": {
+            "name": "Dark Professional",
+            "description": "Clean dark theme for professional environments",
+            "colors": {
+                "primary_bg": "#2d3142",
+                "secondary_bg": "#3d4454", 
+                "accent": "#4f5b66",
+                "text_primary": "#f1f3f4",
+                "text_secondary": "#c9cccf",
+                "highlight": "#5cb3cc",
+                "success": "#4caf50",
+                "warning": "#ff9800",
+                "error": "#f44336",
+                "border": "#4a5568"
+            },
+            "fonts": {
+                "default": ("Segoe UI", 10),
+                "heading": ("Segoe UI", 12, "bold"),
+                "button": ("Segoe UI", 9),
+                "monospace": ("Consolas", 9)
+            },
+            "spacing": {
+                "small": 4,
+                "medium": 8,
+                "large": 16,
+                "frame_pad": 12
+            }
+        },
+        
+        "Light Modern": {
+            "name": "Light Modern",
+            "description": "Clean light theme with modern aesthetics",
+            "colors": {
+                "primary_bg": "#ffffff",
+                "secondary_bg": "#f5f7fa",
+                "accent": "#e2e8f0",
+                "text_primary": "#2d3748",
+                "text_secondary": "#4a5568",
+                "highlight": "#3182ce",
+                "success": "#38a169",
+                "warning": "#d69e2e",
+                "error": "#e53e3e",
+                "border": "#cbd5e0"
+            },
+            "fonts": {
+                "default": ("Segoe UI", 10),
+                "heading": ("Segoe UI", 12, "bold"),
+                "button": ("Segoe UI", 9),
+                "monospace": ("Consolas", 9)
+            },
+            "spacing": {
+                "small": 4,
+                "medium": 8,
+                "large": 16,
+                "frame_pad": 12
+            }
+        },
+        
+        "Ubuntu Style": {
+            "name": "Ubuntu Style",
+            "description": "Ubuntu-inspired orange and dark theme",
+            "colors": {
+                "primary_bg": "#2c001e",
+                "secondary_bg": "#3d0029",
+                "accent": "#5e2750",
+                "text_primary": "#ffffff",
+                "text_secondary": "#e0e0e0",
+                "highlight": "#e95420",
+                "success": "#4caf50",
+                "warning": "#ff9800",
+                "error": "#f44336",
+                "border": "#5e2750"
+            },
+            "fonts": {
+                "default": ("Ubuntu", 10),
+                "heading": ("Ubuntu", 12, "bold"),
+                "button": ("Ubuntu", 9),
+                "monospace": ("Ubuntu Mono", 9)
+            },
+            "spacing": {
+                "small": 6,
+                "medium": 12,
+                "large": 18,
+                "frame_pad": 15
+            }
+        },
+        
+        "Arctic Blue": {
+            "name": "Arctic Blue",
+            "description": "Cool blue theme with excellent contrast",
+            "colors": {
+                "primary_bg": "#1b2951",
+                "secondary_bg": "#2c3e50",
+                "accent": "#34495e",
+                "text_primary": "#ecf0f1",
+                "text_secondary": "#bdc3c7",
+                "highlight": "#3498db",
+                "success": "#27ae60",
+                "warning": "#f39c12",
+                "error": "#e74c3c",
+                "border": "#34495e"
+            },
+            "fonts": {
+                "default": ("Segoe UI", 10),
+                "heading": ("Segoe UI", 12, "bold"),
+                "button": ("Segoe UI", 9),
+                "monospace": ("Consolas", 9)
+            },
+            "spacing": {
+                "small": 4,
+                "medium": 8,
+                "large": 16,
+                "frame_pad": 12
+            }
+        },
+        
+        "High Contrast": {
+            "name": "High Contrast",
+            "description": "Maximum contrast for accessibility",
+            "colors": {
+                "primary_bg": "#000000",
+                "secondary_bg": "#1a1a1a",
+                "accent": "#333333",
+                "text_primary": "#ffffff",
+                "text_secondary": "#cccccc",
+                "highlight": "#00ff00",
+                "success": "#00ff00",
+                "warning": "#ffff00",
+                "error": "#ff0000",
+                "border": "#ffffff"
+            },
+            "fonts": {
+                "default": ("Segoe UI", 11, "bold"),
+                "heading": ("Segoe UI", 14, "bold"),
+                "button": ("Segoe UI", 10, "bold"),
+                "monospace": ("Consolas", 10, "bold")
+            },
+            "spacing": {
+                "small": 8,
+                "medium": 16,
+                "large": 24,
+                "frame_pad": 20
+            }
+        }
+    }
+    
+    def __init__(self, theme_name: str = "Dark Professional"):
+        self.current_theme = theme_name
+        self.theme_data = self.THEMES.get(theme_name, self.THEMES["Dark Professional"])
+    
+    def get_color(self, color_key: str) -> str:
+        """Get a color value from the current theme"""
+        return self.theme_data["colors"].get(color_key, "#000000")
+    
+    def get_font(self, font_key: str) -> tuple:
+        """Get a font tuple from the current theme"""
+        return self.theme_data["fonts"].get(font_key, ("Segoe UI", 10))
+    
+    def get_spacing(self, spacing_key: str) -> int:
+        """Get a spacing value from the current theme"""
+        return self.theme_data["spacing"].get(spacing_key, 8)
+    
+    def apply_to_style(self, style: ttk.Style):
+        """Apply theme to ttk.Style object"""
+        colors = self.theme_data["colors"]
+        fonts = self.theme_data["fonts"]
+        
+        # Configure basic styles
+        style.configure("TFrame", 
+                       background=colors["primary_bg"],
+                       borderwidth=0)
+        
+        style.configure("TLabel", 
+                       background=colors["primary_bg"], 
+                       foreground=colors["text_primary"], 
+                       font=fonts["default"])
+        
+        style.configure("TLabelFrame", 
+                       background=colors["primary_bg"], 
+                       foreground=colors["text_primary"], 
+                       font=fonts["heading"],
+                       borderwidth=1,
+                       relief="solid",
+                       bordercolor=colors["border"])
+        
+        style.configure("TButton", 
+                       background=colors["accent"], 
+                       foreground=colors["text_primary"], 
+                       font=fonts["button"],
+                       padding=(8, 4),
+                       borderwidth=1,
+                       focuscolor="none")
+        style.map("TButton", 
+                  background=[("active", colors["highlight"]), 
+                             ("pressed", colors["highlight"])],
+                  foreground=[("active", "#FFFFFF")])
+        
+        style.configure("TEntry", 
+                       fieldbackground=colors["secondary_bg"], 
+                       foreground=colors["text_primary"], 
+                       insertcolor=colors["text_primary"],
+                       borderwidth=1,
+                       relief="solid")
+        style.map("TEntry", 
+                  focuscolor=[("focus", colors["highlight"])])
+        
+        style.configure("TCombobox", 
+                       fieldbackground=colors["secondary_bg"], 
+                       foreground=colors["text_primary"],
+                       borderwidth=1,
+                       arrowcolor=colors["text_primary"])
+        style.map("TCombobox", 
+                  focuscolor=[("focus", colors["highlight"])])
+        
+        # Special styling for smartcard combobox
+        style.configure("Smartcard.TCombobox",
+                       fieldbackground="#ffffff",
+                       foreground="#000000",
+                       borderwidth=1,
+                       arrowcolor="#000000")
+        
+        style.configure("TCheckbutton", 
+                       background=colors["primary_bg"], 
+                       foreground=colors["text_primary"], 
+                       font=fonts["default"],
+                       focuscolor="none")
+        
+        style.configure("TNotebook", 
+                       background=colors["primary_bg"],
+                       borderwidth=0)
+        
+        style.configure("TNotebook.Tab", 
+                       background=colors["secondary_bg"], 
+                       foreground=colors["text_primary"],
+                       padding=[20, 8],
+                       font=fonts["default"])
+        style.map("TNotebook.Tab", 
+                  background=[("selected", colors["highlight"]), 
+                             ("active", colors["accent"])],
+                  foreground=[("selected", "#FFFFFF")])
 
 class SmartcardManager:
     """Handles smartcard detection and parsing"""
     
-    @staticmethod
-    def detect_smartcards() -> List[Dict[str, str]]:
+    def __init__(self, xfreerdp_path: str):
+        self.xfreerdp_path = xfreerdp_path
+    
+    def detect_smartcards(self) -> List[Dict[str, str]]:
         """Detect available smartcards using xfreerdp /list:smartcard"""
         try:
-            result = subprocess.run(['/usr/local/bin/xfreerdp', '/list:smartcard'], 
+            result = subprocess.run([self.xfreerdp_path, '/list:smartcard'], 
                                   capture_output=True, text=True, timeout=10)
             if result.returncode != 0:
                 return []
             
-            return SmartcardManager.parse_smartcard_output(result.stdout)
+            return self.parse_smartcard_output(result.stdout)
         except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError):
             return []
     
-    @staticmethod
-    def parse_smartcard_output(output: str) -> List[Dict[str, str]]:
+    def parse_smartcard_output(self, output: str) -> List[Dict[str, str]]:
         """Parse xfreerdp smartcard output into structured data"""
         cards = []
         lines = output.strip().split('\n')
@@ -66,29 +291,22 @@ class SmartcardManager:
         for line in lines:
             line = line.strip()
             
-            # Skip header lines
             if 'smartcard reader detected' in line or not line:
                 continue
             
-            # New certificate entry (starts with number)
             if re.match(r'^\d+:', line):
-                # Save previous card if exists
                 if current_card:
                     cards.append(current_card)
                 
-                # Parse certificate DN
                 dn_part = line.split(':', 1)[1].strip()
                 current_card = {'dn': dn_part}
                 
-                # Extract CN (Common Name) for display
                 cn_match = re.search(r'CN\s*=\s*([^,]+)', dn_part)
                 current_card['cn'] = cn_match.group(1).strip() if cn_match else 'Unknown'
                 
-            # Parse additional fields
             elif line.startswith('* reader:'):
                 reader = line.split(':', 1)[1].strip()
                 current_card['reader'] = reader
-                # Extract first word for xfreerdp parameter
                 current_card['reader_name'] = reader.split()[0] if reader else ''
                 
             elif line.startswith('* CSP:'):
@@ -106,7 +324,6 @@ class SmartcardManager:
             elif line.startswith('* UPN:'):
                 current_card['upn'] = line.split(':', 1)[1].strip()
         
-        # Don't forget the last card
         if current_card:
             cards.append(current_card)
         
@@ -115,349 +332,183 @@ class SmartcardManager:
 class XFreeRDPWrapper:
     def __init__(self, root):
         self.root = root
-        self.root.title("XfreeRDP Wrapper:FIPS-MODE(v1.0.1")
-        self.root.geometry("900x850")  # Increased height for smartcard section
-        
-        # Color profiles - Updated with Remmina-inspired themes
-        self.color_profiles = {
-            "Remmina Classic": {
-                "background": "#2E3440",
-                "secondary_background": "#3B4252",
-                "accent": "#4C566A",
-                "text": "#ECEFF4",
-                "highlight": "#5E81AC",
-                "gradient_start": "#3B4252",
-                "gradient_end": "#2E3440"
-            },
-            "Remmina Dark": {
-                "background": "#1E1E1E",
-                "secondary_background": "#2D2D30",
-                "accent": "#3E3E42",
-                "text": "#F1F1F1",
-                "highlight": "#007ACC",
-                "gradient_start": "#2D2D30",
-                "gradient_end": "#1E1E1E"
-            },
-            "Remmina Blue": {
-                "background": "#263238",
-                "secondary_background": "#37474F",
-                "accent": "#455A64",
-                "text": "#FFFFFF",
-                "highlight": "#00BCD4",
-                "gradient_start": "#37474F",
-                "gradient_end": "#263238"
-            },
-            "Ubuntu Style": {
-                "background": "#2C001E",
-                "secondary_background": "#3D0029",
-                "accent": "#5E2750",
-                "text": "#FFFFFF",
-                "highlight": "#E95420",
-                "gradient_start": "#3D0029",
-                "gradient_end": "#2C001E"
-            },
-            "Professional Dark": {
-                "background": "#212529",
-                "secondary_background": "#343A40",
-                "accent": "#495057",
-                "text": "#F8F9FA",
-                "highlight": "#0D6EFD",
-                "gradient_start": "#343A40",
-                "gradient_end": "#212529"
-            },
-            "Arctic Blue": {
-                "background": "#1B2951",
-                "secondary_background": "#2C3E50",
-                "accent": "#34495E",
-                "text": "#ECF0F1",
-                "highlight": "#3498DB",
-                "gradient_start": "#2C3E50",
-                "gradient_end": "#1B2951"
-            },
-            "Midnight Blue": {
-                "background": "#1E1E2F",
-                "secondary_background": "#2C2C3B",
-                "accent": "#4A4A5D",
-                "text": "#D3D3D3",
-                "highlight": "#4682B4",
-                "gradient_start": "#2C2C3B",
-                "gradient_end": "#1E1E2F"
-            }
-        }
-        
-        # Spacing profiles - Enhanced for better visual hierarchy
-        self.spacing_profiles = {
-            "Compact": {"frame_pad": 8, "widget_pad": 4, "notebook_pad": 8},
-            "Standard": {"frame_pad": 12, "widget_pad": 6, "notebook_pad": 15},
-            "Spacious": {"frame_pad": 18, "widget_pad": 10, "notebook_pad": 22}
-        }
+        self.root.title("ZRDP - XfreeRDP Wrapper(1.0.1.3)")
+        self.root.geometry("950x900")
         
         # Configuration file path
         self.config_file = os.path.expanduser("~/.xfreerdp_profiles.json")
         self.profiles = self.load_profiles()
-        self.connection_processes = []  # Track multiple connections
         
-        # Smartcard data
+        # Load preferences
+        preferences = self.profiles.get("preferences", {})
+        self.xfreerdp_path = preferences.get("xfreerdp_path", "/usr/local/bin/xfreerdp")
+        theme_name = preferences.get("theme", "Dark Professional")
+        
+        # Initialize theme and apply it
+        self.theme = Theme(theme_name)
+        self.style = ttk.Style()
+        self.style.theme_use("clam")
+        self.apply_theme()
+        
+        # Initialize other components
+        self.smartcard_manager = SmartcardManager(self.xfreerdp_path)
+        self.connection_processes = []
         self.smartcards = []
-        
-        # Load default preferences
-        saved_color_profile = self.profiles.get("preferences", {}).get("color_profile", "Remmina Classic")
-        saved_spacing_profile = self.profiles.get("preferences", {}).get("spacing_profile", "Standard")
-        self.current_color_profile = saved_color_profile if saved_color_profile in self.color_profiles else "Remmina Classic"
-        self.current_spacing_profile = saved_spacing_profile if saved_spacing_profile in self.spacing_profiles else "Standard"
-        self.apply_color_profile(self.current_color_profile)
-        self.apply_spacing_profile(self.current_spacing_profile)
         
         self.create_widgets()
         self.load_profile_list()
         self.refresh_smartcards()
 
-    def apply_color_profile(self, profile_name: str):
-        """Apply the selected color profile to the GUI"""
-        colors = self.color_profiles.get(profile_name, self.color_profiles["Remmina Classic"])
-        self.root.configure(bg=colors["background"])
+    def apply_theme(self):
+        """Apply the current theme to all widgets"""
+        # Apply to root window
+        self.root.configure(bg=self.theme.get_color("primary_bg"))
         
-        self.style = ttk.Style()
-        self.style.theme_use("clam")
-        
-        # Enhanced styling for better visual distinction
-        self.style.configure("TFrame", 
-                           background=colors["background"],
-                           borderwidth=0)
-        
-        self.style.configure("TLabel", 
-                           background=colors["background"], 
-                           foreground=colors["text"], 
-                           font=("Segoe UI", 10))
-        
-        self.style.configure("TLabelFrame", 
-                           background=colors["background"], 
-                           foreground=colors["text"], 
-                           font=("Segoe UI", 11, "bold"),
-                           borderwidth=2,
-                           relief="groove")
-        
-        self.style.configure("TButton", 
-                           background=colors["accent"], 
-                           foreground=colors["text"], 
-                           font=("Segoe UI", 10), 
-                           padding=(8, 4),
-                           borderwidth=1,
-                           focuscolor="none")
-        self.style.map("TButton", 
-                      background=[("active", colors["highlight"]), ("pressed", colors["highlight"])],
-                      foreground=[("active", "#FFFFFF")])
-        
-        self.style.configure("TEntry", 
-                           fieldbackground=colors["secondary_background"], 
-                           foreground=colors["text"], 
-                           insertcolor=colors["text"],
-                           borderwidth=2,
-                           relief="solid")
-        self.style.map("TEntry", 
-                      focuscolor=[("focus", colors["highlight"])])
-        
-        self.style.configure("TCombobox", 
-                           fieldbackground=colors["secondary_background"], 
-                           foreground=colors["text"],
-                           borderwidth=2,
-                           arrowcolor=colors["text"])
-        self.style.map("TCombobox", 
-                      focuscolor=[("focus", colors["highlight"])],
-                      selectbackground=[("focus", colors["highlight"])])
-# Special styling for smartcard combobox - white background with black text
-        self.style.configure("Smartcard.TCombobox",
-                        fieldbackground="white",
-                        foreground="black",
-                        borderwidth=2,
-                        arrowcolor="black")
-        self.style.map("Smartcard.TCombobox",
-                        focuscolor=[("focus", colors["highlight"])],
-                        selectbackground=[("focus", colors["highlight"])],
-                        foreground=[("readonly", "black")])
-
-        
-        self.style.configure("TCheckbutton", 
-                           background=colors["background"], 
-                           foreground=colors["text"], 
-                           font=("Segoe UI", 10),
-                           focuscolor="none")
-        self.style.map("TCheckbutton",
-                      background=[("active", colors["background"])],
-                      foreground=[("active", colors["highlight"])])
-        
-        self.style.configure("TNotebook", 
-                           background=colors["background"], 
-                           tabmargins=[2, 5, 2, 0],
-                           borderwidth=0)
-        
-        self.style.configure("TNotebook.Tab", 
-                           background=colors["secondary_background"], 
-                           foreground=colors["text"],
-                           padding=[20, 8],
-                           font=("Segoe UI", 10, "bold"))
-        self.style.map("TNotebook.Tab", 
-                      background=[("selected", colors["highlight"]), ("active", colors["accent"])],
-                      foreground=[("selected", "#FFFFFF"), ("active", colors["text"])])
-        
-        # Treeview styling for connection list
-        self.style.configure("Treeview",
-                           background=colors["secondary_background"],
-                           foreground=colors["text"],
-                           fieldbackground=colors["secondary_background"],
-                           borderwidth=1)
-        self.style.map("Treeview",
-                      background=[("selected", colors["highlight"])],
-                      foreground=[("selected", "#FFFFFF")])
-        
-        # Scrollbar styling
-        self.style.configure("Vertical.TScrollbar",
-                           background=colors["accent"],
-                           troughcolor=colors["secondary_background"],
-                           arrowcolor=colors["text"])
-        
-        # Update existing widgets
-        if hasattr(self, "profile_listbox"):
-            self.profile_listbox.configure(
-                bg=colors["secondary_background"], 
-                fg=colors["text"], 
-                selectbackground=colors["highlight"], 
-                selectforeground="#FFFFFF",
-                borderwidth=2,
-                relief="solid",
-                font=("Segoe UI", 10))
-        
-        if hasattr(self, "notes_text_widget"):
-            self.notes_text_widget.configure(
-                bg=colors["secondary_background"], 
-                fg=colors["text"],
-                borderwidth=2,
-                relief="solid")
-        
-        if hasattr(self, "status_bar"):
-            self.status_bar.configure(
-                background=colors["secondary_background"], 
-                foreground=colors["text"],
-                font=("Segoe UI", 9, "italic"))
-        
-        if hasattr(self, "header"):
-            self.header.configure(bg=colors["background"])
-            self.header.color1 = colors["gradient_start"]
-            self.header.color2 = colors["gradient_end"]
-            self.header._draw_gradient()
-
-    def apply_spacing_profile(self, profile_name: str):
-        """Apply the selected spacing profile to the GUI"""
-        spacing = self.spacing_profiles.get(profile_name, self.spacing_profiles["Standard"])
-        self.current_spacing = spacing
-        
-        # Update existing widgets if they exist
-        if hasattr(self, "notebook"):
-            self.notebook.pack_configure(padx=spacing["notebook_pad"], pady=(spacing["notebook_pad"], spacing["notebook_pad"]))
-        if hasattr(self, "profile_frame"):
-            self.profile_frame.pack_configure(pady=(0, spacing["frame_pad"]))
-            for widget in self.profile_frame.winfo_children():
-                if isinstance(widget, (ttk.Label, tk.Listbox, ttk.Button)):
-                    widget.grid_configure(padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        if hasattr(self, "settings_frame"):
-            self.settings_frame.pack_configure(pady=spacing["frame_pad"])
-            for widget in self.settings_frame.winfo_children():
-                if isinstance(widget, (ttk.Label, ttk.Entry, ttk.Combobox)):
-                    widget.grid_configure(padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        if hasattr(self, "security_frame"):
-            self.security_frame.grid_configure(pady=(spacing["frame_pad"], 0))
-            for widget in self.security_frame.winfo_children():
-                widget.grid_configure(padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        if hasattr(self, "smartcard_frame"):
-            self.smartcard_frame.grid_configure(pady=(spacing["frame_pad"], 0))
-            for widget in self.smartcard_frame.winfo_children():
-                widget.grid_configure(padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        if hasattr(self, "display_frame"):
-            self.display_frame.grid_configure(pady=(spacing["frame_pad"], 0))
-            for widget in self.display_frame.winfo_children():
-                widget.grid_configure(padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        if hasattr(self, "notes_frame"):
-            self.notes_frame.grid_configure(pady=(spacing["frame_pad"], 0))
-            for widget in self.notes_frame.winfo_children():
-                widget.grid_configure(padx=spacing["widget_pad"], pady=spacing["widget_pad"])
-        if hasattr(self, "button_frame"):
-            self.button_frame.pack_configure(pady=(spacing["frame_pad"], 0))
-            for widget in self.button_frame.winfo_children():
-                widget.pack_configure(padx=(0, spacing["widget_pad"]))
-        if hasattr(self, "pref_settings_frame"):
-            self.pref_settings_frame.pack_configure(padx=spacing["frame_pad"], pady=spacing["frame_pad"])
-            for widget in self.pref_settings_frame.winfo_children():
-                widget.grid_configure(padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        # Apply to ttk style
+        self.theme.apply_to_style(self.style)
 
     def create_widgets(self):
-        """Create GUI widgets with dynamic spacing"""
-        spacing = self.current_spacing
+        """Create GUI widgets with theme-aware styling"""
+        spacing = self.theme.get_spacing
+        colors = self.theme.theme_data["colors"]
+        fonts = self.theme.theme_data["fonts"]
         
-        # Header with gradient
-        self.header = GradientFrame(self.root, height=50)
-        self.header.pack(fill=tk.X)
-        header_label = tk.Label(self.header, text="XfreeRDP Wrapper:FIPS-MODE(v1.0.1)", font=("Segoe UI", 14, "bold"), 
-                              bg=self.color_profiles[self.current_color_profile]["background"], 
-                              fg=self.color_profiles[self.current_color_profile]["text"])
-        header_label.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
+        # Header frame
+        header_frame = ttk.Frame(self.root)
+        header_frame.pack(fill=tk.X, padx=spacing("medium"), pady=(spacing("medium"), 0))
+        
+        header_label = ttk.Label(header_frame, 
+                                text="ZRDP - XfreeRDP Wrapper(v1.0.1.3)", 
+                                font=self.theme.get_font("heading"))
+        header_label.pack()
         
         # Main notebook
         self.notebook = ttk.Notebook(self.root)
-        self.notebook.pack(fill=tk.BOTH, expand=True, padx=spacing["notebook_pad"], pady=(spacing["notebook_pad"], spacing["notebook_pad"]))
+        self.notebook.pack(fill=tk.BOTH, expand=True, 
+                          padx=spacing("medium"), 
+                          pady=spacing("medium"))
         
-        # Connection tab
+        # Create tabs
+        self.create_connection_tab()
+        self.create_preferences_tab()
+        
+        # Status bar
+        self.status_var = tk.StringVar(value="Ready")
+        self.status_bar = ttk.Label(self.root, textvariable=self.status_var, 
+                                   relief=tk.FLAT, font=self.theme.get_font("default"))
+        self.status_bar.pack(side=tk.BOTTOM, fill=tk.X, padx=spacing("medium"))
+
+    def create_connection_tab(self):
+        """Create the main connection configuration tab"""
         conn_frame = ttk.Frame(self.notebook)
         self.notebook.add(conn_frame, text="Connection")
         
-        # Preferences tab
-        pref_frame = ttk.Frame(self.notebook)
-        self.notebook.add(pref_frame, text="Preferences")
+        spacing = self.theme.get_spacing
         
-        # Profile management frame
-        self.profile_frame = ttk.LabelFrame(conn_frame, text="Profile Management", padding=spacing["frame_pad"])
-        self.profile_frame.pack(fill=tk.X, pady=(0, spacing["frame_pad"]))
+        # Profile management section
+        self.create_profile_section(conn_frame)
         
-        ttk.Label(self.profile_frame, text="Profiles:").grid(row=0, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        self.profile_listbox = tk.Listbox(self.profile_frame, height=5, width=30, 
-                                         font=("Segoe UI", 10), selectbackground=self.color_profiles[self.current_color_profile]["highlight"])
-        self.profile_listbox.grid(row=0, column=1, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        # Connection settings section
+        self.create_connection_settings_section(conn_frame)
+        
+        # Control buttons
+        self.create_control_buttons(conn_frame)
+
+    def create_profile_section(self, parent):
+        """Create profile management section"""
+        spacing = self.theme.get_spacing
+        
+        profile_frame = ttk.LabelFrame(parent, text="Profile Management", 
+                                     padding=spacing("frame_pad"))
+        profile_frame.pack(fill=tk.X, pady=(0, spacing("medium")))
+        
+        # Profile list
+        ttk.Label(profile_frame, text="Profiles:").grid(row=0, column=0, sticky=tk.W, 
+                                                       padx=(0, spacing("medium")), 
+                                                       pady=spacing("small"))
+        
+        self.profile_listbox = tk.Listbox(profile_frame, height=5, width=30,
+                                         bg=self.theme.get_color("secondary_bg"),
+                                         fg=self.theme.get_color("text_primary"),
+                                         selectbackground=self.theme.get_color("highlight"),
+                                         font=self.theme.get_font("default"))
+        self.profile_listbox.grid(row=0, column=1, padx=(0, spacing("medium")), 
+                                pady=spacing("small"))
         self.profile_listbox.bind('<<ListboxSelect>>', self.on_profile_selected)
         
         # Profile buttons
-        button_style = {"padding": 5}
-        self.connect_btn = ttk.Button(self.profile_frame, text="Connect", command=self.connect)
-        self.connect_btn.grid(row=0, column=2, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        ttk.Button(self.profile_frame, text="Load", command=self.load_selected_profile, **button_style).grid(row=0, column=3, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        ttk.Button(self.profile_frame, text="Save", command=self.save_current_profile, **button_style).grid(row=0, column=4, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        ttk.Button(self.profile_frame, text="Delete", command=self.delete_profile, **button_style).grid(row=0, column=5, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        ttk.Button(self.profile_frame, text="New", command=self.new_profile, **button_style).grid(row=0, column=6, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        button_frame = ttk.Frame(profile_frame)
+        button_frame.grid(row=0, column=2, sticky=tk.NW, padx=spacing("small"))
         
-        # Connection settings frame
-        self.settings_frame = ttk.LabelFrame(conn_frame, text="Connection Settings", padding=spacing["frame_pad"])
-        self.settings_frame.pack(fill=tk.BOTH, expand=True)
+        self.connect_btn = ttk.Button(button_frame, text="Connect", 
+                                    command=self.connect)
+        self.connect_btn.pack(fill=tk.X, pady=(0, spacing("small")))
+        
+        ttk.Button(button_frame, text="Load", 
+                  command=self.load_selected_profile).pack(fill=tk.X, pady=(0, spacing("small")))
+        ttk.Button(button_frame, text="Save", 
+                  command=self.save_current_profile).pack(fill=tk.X, pady=(0, spacing("small")))
+        ttk.Button(button_frame, text="Delete", 
+                  command=self.delete_profile).pack(fill=tk.X, pady=(0, spacing("small")))
+        ttk.Button(button_frame, text="New", 
+                  command=self.new_profile).pack(fill=tk.X)
+
+    def create_connection_settings_section(self, parent):
+        """Create connection settings section"""
+        spacing = self.theme.get_spacing
+        
+        settings_frame = ttk.LabelFrame(parent, text="Connection Settings", 
+                                      padding=spacing("frame_pad"))
+        settings_frame.pack(fill=tk.BOTH, expand=True, pady=(0, spacing("medium")))
         
         # Basic connection settings
-        ttk.Label(self.settings_frame, text="Server:").grid(row=0, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Label(settings_frame, text="Server:").grid(row=0, column=0, sticky=tk.W, 
+                                                      padx=(0, spacing("small")), 
+                                                      pady=spacing("small"))
         self.server_var = tk.StringVar()
-        ttk.Entry(self.settings_frame, textvariable=self.server_var, width=40).grid(row=0, column=1, sticky=tk.EW, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        self.add_tooltip(self.settings_frame, "Enter the RDP server address", 0, 1)
+        ttk.Entry(settings_frame, textvariable=self.server_var, width=40).grid(
+            row=0, column=1, sticky=tk.EW, padx=(0, spacing("small")), pady=spacing("small"))
         
-        ttk.Label(self.settings_frame, text="   Port   :").grid(row=0, column=2, sticky=tk.W, padx=(spacing["widget_pad"], spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Label(settings_frame, text="Port:").grid(row=0, column=2, sticky=tk.W, 
+                                                    padx=(spacing("medium"), spacing("small")), 
+                                                    pady=spacing("small"))
         self.port_var = tk.StringVar(value="3389")
-        ttk.Entry(self.settings_frame, textvariable=self.port_var, width=10).grid(row=0, column=3, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Entry(settings_frame, textvariable=self.port_var, width=10).grid(
+            row=0, column=3, padx=(0, spacing("small")), pady=spacing("small"))
         
-        ttk.Label(self.settings_frame, text="Username:").grid(row=1, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Label(settings_frame, text="Username:").grid(row=1, column=0, sticky=tk.W, 
+                                                        padx=(0, spacing("small")), 
+                                                        pady=spacing("small"))
         self.username_var = tk.StringVar()
-        ttk.Entry(self.settings_frame, textvariable=self.username_var, width=40).grid(row=1, column=1, sticky=tk.EW, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Entry(settings_frame, textvariable=self.username_var, width=40).grid(
+            row=1, column=1, sticky=tk.EW, padx=(0, spacing("small")), pady=spacing("small"))
         
-        ttk.Label(self.settings_frame, text="Domain :").grid(row=1, column=2, sticky=tk.W, padx=(spacing["widget_pad"], spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Label(settings_frame, text="Domain:").grid(row=1, column=2, sticky=tk.W, 
+                                                      padx=(spacing("medium"), spacing("small")), 
+                                                      pady=spacing("small"))
         self.domain_var = tk.StringVar(value="moesol.local")
-        ttk.Entry(self.settings_frame, textvariable=self.domain_var, width=15).grid(row=1, column=3, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Entry(settings_frame, textvariable=self.domain_var, width=15).grid(
+            row=1, column=3, padx=(0, spacing("small")), pady=spacing("small"))
         
-        # Security settings
-        self.security_frame = ttk.LabelFrame(self.settings_frame, text="Security Settings", padding=spacing["frame_pad"])
-        self.security_frame.grid(row=2, column=0, columnspan=4, sticky=tk.EW, pady=(spacing["frame_pad"], 0))
+        # Create subsections
+        self.create_security_section(settings_frame)
+        self.create_smartcard_section(settings_frame)
+        self.create_display_section(settings_frame)
+        self.create_notes_section(settings_frame)
         
+        # Configure column weights
+        settings_frame.grid_columnconfigure(1, weight=1)
+
+    def create_security_section(self, parent):
+        """Create security settings section"""
+        spacing = self.theme.get_spacing
+        
+        security_frame = ttk.LabelFrame(parent, text="Security Settings", 
+                                      padding=spacing("small"))
+        security_frame.grid(row=2, column=0, columnspan=4, sticky=tk.EW, 
+                          pady=(spacing("medium"), 0))
+        
+        # Security variables
         self.sec_nla_var = tk.BooleanVar(value=True)
         self.sec_tls_var = tk.BooleanVar(value=True)
         self.sec_ext_var = tk.BooleanVar(value=True)
@@ -465,46 +516,99 @@ class XFreeRDPWrapper:
         self.fips_var = tk.BooleanVar(value=False)
         self.session_timeout_var = tk.StringVar(value="30")
         
-        ttk.Checkbutton(self.security_frame, text="NLA (Network Level Authentication)", variable=self.sec_nla_var).grid(row=0, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        ttk.Checkbutton(self.security_frame, text="TLS", variable=self.sec_tls_var).grid(row=0, column=1, sticky=tk.W, padx=(spacing["widget_pad"], 0), pady=spacing["widget_pad"])
-        ttk.Checkbutton(self.security_frame, text="EXT", variable=self.sec_ext_var).grid(row=1, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        ttk.Checkbutton(self.security_frame, text="Ignore Certificate", variable=self.cert_ignore_var).grid(row=1, column=1, sticky=tk.W, padx=(spacing["widget_pad"], 0), pady=spacing["widget_pad"])
-        ttk.Checkbutton(self.security_frame, text="FIPS Mode", variable=self.fips_var).grid(row=2, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        ttk.Label(self.security_frame, text="Session Timeout (min):").grid(row=2, column=1, sticky=tk.W, padx=(spacing["widget_pad"], spacing["widget_pad"]), pady=spacing["widget_pad"])
-        ttk.Entry(self.security_frame, textvariable=self.session_timeout_var, width=10).grid(row=2, column=2, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        # Security checkboxes
+        ttk.Checkbutton(security_frame, text="NLA (Network Level Authentication)", 
+                       variable=self.sec_nla_var).grid(row=0, column=0, sticky=tk.W, 
+                                                      padx=(0, spacing("medium")), 
+                                                      pady=spacing("small"))
+        ttk.Checkbutton(security_frame, text="TLS", 
+                       variable=self.sec_tls_var).grid(row=0, column=1, sticky=tk.W, 
+                                                      padx=(0, spacing("medium")), 
+                                                      pady=spacing("small"))
+        ttk.Checkbutton(security_frame, text="EXT", 
+                       variable=self.sec_ext_var).grid(row=1, column=0, sticky=tk.W, 
+                                                      padx=(0, spacing("medium")), 
+                                                      pady=spacing("small"))
+        ttk.Checkbutton(security_frame, text="Ignore Certificate", 
+                       variable=self.cert_ignore_var).grid(row=1, column=1, sticky=tk.W, 
+                                                          padx=(0, spacing("medium")), 
+                                                          pady=spacing("small"))
+        ttk.Checkbutton(security_frame, text="FIPS Mode", 
+                       variable=self.fips_var).grid(row=2, column=0, sticky=tk.W, 
+                                                    padx=(0, spacing("medium")), 
+                                                    pady=spacing("small"))
         
-        # Smartcard settings
-        self.smartcard_frame = ttk.LabelFrame(self.settings_frame, text="Smartcard Settings", padding=spacing["frame_pad"])
-        self.smartcard_frame.grid(row=3, column=0, columnspan=4, sticky=tk.EW, pady=(spacing["frame_pad"], 0))
+        ttk.Label(security_frame, text="Session Timeout (min):").grid(row=2, column=1, 
+                                                                     sticky=tk.W, 
+                                                                     padx=(spacing("medium"), spacing("small")), 
+                                                                     pady=spacing("small"))
+        ttk.Entry(security_frame, textvariable=self.session_timeout_var, width=10).grid(
+            row=2, column=2, sticky=tk.W, padx=(0, spacing("small")), pady=spacing("small"))
+
+    def create_smartcard_section(self, parent):
+        """Create smartcard settings section"""
+        spacing = self.theme.get_spacing
         
-        ttk.Label(self.smartcard_frame, text="SmartCard:").grid(row=0, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        smartcard_frame = ttk.LabelFrame(parent, text="Smartcard Settings", 
+                                       padding=spacing("small"))
+        smartcard_frame.grid(row=3, column=0, columnspan=4, sticky=tk.EW, 
+                           pady=(spacing("medium"), 0))
+        
+        ttk.Label(smartcard_frame, text="SmartCard:").grid(row=0, column=0, sticky=tk.W, 
+                                                          padx=(0, spacing("small")), 
+                                                          pady=spacing("small"))
         self.smartcard_var = tk.StringVar(value="None")
-        self.smartcard_combo = ttk.Combobox(self.smartcard_frame, textvariable=self.smartcard_var, 
+        self.smartcard_combo = ttk.Combobox(smartcard_frame, textvariable=self.smartcard_var, 
                                           values=["None"], width=50, state="readonly",
                                           style="Smartcard.TCombobox")
-        self.smartcard_combo.grid(row=0, column=1, sticky=tk.EW, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        self.add_tooltip(self.smartcard_frame, "Select a smartcard for authentication", 0, 1)
+        self.smartcard_combo.grid(row=0, column=1, sticky=tk.EW, 
+                                padx=(0, spacing("small")), pady=spacing("small"))
         
-        ttk.Button(self.smartcard_frame, text="Refresh", command=self.refresh_smartcards).grid(row=0, column=2, padx=(spacing["widget_pad"], 0), pady=spacing["widget_pad"])
+        ttk.Button(smartcard_frame, text="Refresh", 
+                  command=self.refresh_smartcards).grid(row=0, column=2, 
+                                                       padx=(spacing("small"), 0), 
+                                                       pady=spacing("small"))
         
-        # Display settings
-        self.display_frame = ttk.LabelFrame(self.settings_frame, text="Display Settings", padding=spacing["frame_pad"])
-        self.display_frame.grid(row=4, column=0, columnspan=4, sticky=tk.EW, pady=(spacing["frame_pad"], 0))
+        smartcard_frame.grid_columnconfigure(1, weight=1)
+
+    def create_display_section(self, parent):
+        """Create display settings section"""
+        spacing = self.theme.get_spacing
         
-        ttk.Label(self.display_frame, text="Screen Size:").grid(row=0, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        display_frame = ttk.LabelFrame(parent, text="Display Settings", 
+                                     padding=spacing("small"))
+        display_frame.grid(row=4, column=0, columnspan=4, sticky=tk.EW, 
+                         pady=(spacing("medium"), 0))
+        
+        ttk.Label(display_frame, text="Screen Size:").grid(row=0, column=0, sticky=tk.W, 
+                                                          padx=(0, spacing("small")), 
+                                                          pady=spacing("small"))
         self.size_var = tk.StringVar(value="1920x1080")
-        ttk.Entry(self.display_frame, textvariable=self.size_var, width=15).grid(row=0, column=1, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Entry(display_frame, textvariable=self.size_var, width=15).grid(
+            row=0, column=1, sticky=tk.W, padx=(0, spacing("small")), pady=spacing("small"))
         
         self.fullscreen_var = tk.BooleanVar()
-        ttk.Checkbutton(self.display_frame, text="Fullscreen", variable=self.fullscreen_var).grid(row=1, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Checkbutton(display_frame, text="Fullscreen", 
+                       variable=self.fullscreen_var).grid(row=1, column=0, sticky=tk.W, 
+                                                         padx=(0, spacing("small")), 
+                                                         pady=spacing("small"))
         
-        ttk.Label(self.display_frame, text="Color Depth:").grid(row=1, column=1, sticky=tk.W, padx=(spacing["widget_pad"], spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Label(display_frame, text="Color Depth:").grid(row=1, column=1, sticky=tk.W, 
+                                                          padx=(spacing("medium"), spacing("small")), 
+                                                          pady=spacing("small"))
         self.bpp_var = tk.StringVar(value="32")
-        ttk.Combobox(self.display_frame, textvariable=self.bpp_var, values=["8", "16", "24", "32"], width=10).grid(row=1, column=2, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
+        ttk.Combobox(display_frame, textvariable=self.bpp_var, 
+                    values=["8", "16", "24", "32"], width=10).grid(
+            row=1, column=2, sticky=tk.W, padx=(0, spacing("small")), pady=spacing("small"))
+
+    def create_notes_section(self, parent):
+        """Create FIPS configuration notes section"""
+        spacing = self.theme.get_spacing
         
-        # Notes section
-        self.notes_frame = ttk.LabelFrame(self.settings_frame, text="FIPS Configuration Notes", padding=spacing["frame_pad"])
-        self.notes_frame.grid(row=5, column=0, columnspan=4, sticky=tk.EW, pady=(spacing["frame_pad"], 0))
+        notes_frame = ttk.LabelFrame(parent, text="FIPS Configuration Notes", 
+                                   padding=spacing("small"))
+        notes_frame.grid(row=5, column=0, columnspan=4, sticky=tk.EW, 
+                       pady=(spacing("medium"), 0))
         
         notes_text = """For RDP to work over FIPS, servers must be registered with Kerberos using setspn.
 
@@ -515,89 +619,240 @@ C:> setspn -A TERMSRV/server3.domain.com SERVER3
 
 This ensures proper Kerberos authentication in FIPS-compliant environments."""
         
-        self.notes_text_widget = tk.Text(self.notes_frame, height=6, width=80, wrap=tk.WORD,
-                                        bg=self.color_profiles[self.current_color_profile]["secondary_background"],
-                                        fg=self.color_profiles[self.current_color_profile]["text"],
-                                        font=("Consolas", 9), relief=tk.FLAT, borderwidth=1)
-        self.notes_text_widget.grid(row=0, column=0, sticky=tk.EW, padx=spacing["widget_pad"], pady=spacing["widget_pad"])
+        self.notes_text_widget = tk.Text(notes_frame, height=6, width=80, wrap=tk.WORD,
+                                        bg=self.theme.get_color("secondary_bg"),
+                                        fg=self.theme.get_color("text_primary"),
+                                        font=self.theme.get_font("monospace"), 
+                                        relief=tk.FLAT, borderwidth=1)
+        self.notes_text_widget.grid(row=0, column=0, sticky=tk.EW, 
+                                  padx=spacing("small"), pady=spacing("small"))
         self.notes_text_widget.insert('1.0', notes_text)
-        self.notes_text_widget.config(state=tk.DISABLED)  # Make it read-only
+        self.notes_text_widget.config(state=tk.DISABLED)
         
-        # Add scrollbar for notes
-        notes_scrollbar = ttk.Scrollbar(self.notes_frame, orient=tk.VERTICAL, command=self.notes_text_widget.yview)
-        notes_scrollbar.grid(row=0, column=1, sticky=tk.NS, pady=spacing["widget_pad"])
+        notes_scrollbar = ttk.Scrollbar(notes_frame, orient=tk.VERTICAL, 
+                                      command=self.notes_text_widget.yview)
+        notes_scrollbar.grid(row=0, column=1, sticky=tk.NS, pady=spacing("small"))
         self.notes_text_widget.config(yscrollcommand=notes_scrollbar.set)
         
-        # Configure column weight for proper resizing
-        self.notes_frame.grid_columnconfigure(0, weight=1)
-        
-        # Connection buttons frame
-        self.button_frame = ttk.Frame(conn_frame)
-        self.button_frame.pack(fill=tk.X, pady=(spacing["frame_pad"], 0))
-        
-        self.disconnect_btn = ttk.Button(self.button_frame, text="Disconnect All", command=self.disconnect_all)
-        self.disconnect_btn.pack(side=tk.LEFT, padx=(0, spacing["widget_pad"]))
-        ttk.Button(self.button_frame, text="Show Active Connections", command=self.show_connections).pack(side=tk.LEFT, padx=(0, spacing["widget_pad"]))
-        ttk.Button(self.button_frame, text="Test Connection", command=self.test_connection).pack(side=tk.LEFT, padx=(0, spacing["widget_pad"]))
-        ttk.Button(self.button_frame, text="Show Command", command=self.show_command).pack(side=tk.LEFT, padx=(0, spacing["widget_pad"]))
-        ttk.Button(self.button_frame, text="Clear Form", command=self.clear_form).pack(side=tk.LEFT, padx=(0, spacing["widget_pad"]))
-        
-        # Preferences frame
-        self.pref_settings_frame = ttk.LabelFrame(pref_frame, text="Appearance Preferences", padding=spacing["frame_pad"])
-        self.pref_settings_frame.pack(fill=tk.BOTH, expand=True, padx=spacing["frame_pad"], pady=spacing["frame_pad"])
-        
-        # Color profile selection
-        ttk.Label(self.pref_settings_frame, text="Color Profile:").grid(row=0, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        self.color_profile_var = tk.StringVar(value=self.current_color_profile)
-        color_profile_combo = ttk.Combobox(self.pref_settings_frame, textvariable=self.color_profile_var, 
-                                         values=list(self.color_profiles.keys()), width=20, state="readonly")
-        color_profile_combo.grid(row=0, column=1, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        self.add_tooltip(self.pref_settings_frame, "Select a color profile for the GUI", 0, 1)
-        
-        # Spacing profile selection
-        ttk.Label(self.pref_settings_frame, text="Spacing Profile:").grid(row=1, column=0, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        self.spacing_profile_var = tk.StringVar(value=self.current_spacing_profile)
-        spacing_profile_combo = ttk.Combobox(self.pref_settings_frame, textvariable=self.spacing_profile_var, 
-                                           values=list(self.spacing_profiles.keys()), width=20, state="readonly")
-        spacing_profile_combo.grid(row=1, column=1, sticky=tk.W, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        self.add_tooltip(self.pref_settings_frame, "Select a spacing profile for layout padding", 1, 1)
-        
-        ttk.Button(self.pref_settings_frame, text="Preview", command=self.preview_preferences).grid(row=0, column=2, rowspan=2, padx=(spacing["widget_pad"], spacing["widget_pad"]), pady=spacing["widget_pad"])
-        ttk.Button(self.pref_settings_frame, text="Apply and Save", command=self.save_preferences).grid(row=0, column=3, rowspan=2, padx=(0, spacing["widget_pad"]), pady=spacing["widget_pad"])
-        
-        # Status bar
-        self.status_var = tk.StringVar(value="Ready")
-        self.status_bar = ttk.Label(self.root, textvariable=self.status_var, relief=tk.FLAT,
-                                   background=self.color_profiles[self.current_color_profile]["secondary_background"], 
-                                   foreground=self.color_profiles[self.current_color_profile]["text"], 
-                                   font=("Segoe UI", 9))
-        self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+        notes_frame.grid_columnconfigure(0, weight=1)
 
-    def add_tooltip(self, widget, text, row, col):
-        """Add tooltip to a widget"""
-        tooltip = tk.Toplevel(widget)
-        tooltip.wm_overrideredirect(True)
-        tooltip.wm_geometry(f"+{widget.winfo_rootx() + 20}+{widget.winfo_rooty() + 20}")
-        label = tk.Label(tooltip, text=text, background="#25273A", foreground="#E0E0FF", relief=tk.FLAT, borderwidth=1, font=("Segoe UI", 8))
-        label.pack()
-        tooltip.withdraw()
+    def create_control_buttons(self, parent):
+        """Create control buttons"""
+        spacing = self.theme.get_spacing
         
-        def show(event):
-            tooltip.deiconify()
-        def hide(event):
-            tooltip.withdraw()
+        button_frame = ttk.Frame(parent)
+        button_frame.pack(fill=tk.X, pady=(spacing("medium"), 0))
         
-        widget.grid_slaves(row=row, column=col)[0].bind("<Enter>", show)
-        widget.grid_slaves(row=row, column=col)[0].bind("<Leave>", hide)
+        self.disconnect_btn = ttk.Button(button_frame, text="Disconnect All", 
+                                       command=self.disconnect_all)
+        self.disconnect_btn.pack(side=tk.LEFT, padx=(0, spacing("small")))
+        
+        ttk.Button(button_frame, text="Show Active Connections", 
+                  command=self.show_connections).pack(side=tk.LEFT, padx=(0, spacing("small")))
+        ttk.Button(button_frame, text="Test Connection", 
+                  command=self.test_connection).pack(side=tk.LEFT, padx=(0, spacing("small")))
+        ttk.Button(button_frame, text="Show Command", 
+                  command=self.show_command).pack(side=tk.LEFT, padx=(0, spacing("small")))
+        ttk.Button(button_frame, text="Clear Form", 
+                  command=self.clear_form).pack(side=tk.LEFT, padx=(0, spacing("small")))
 
+    def create_preferences_tab(self):
+        """Create the preferences configuration tab"""
+        pref_frame = ttk.Frame(self.notebook)
+        self.notebook.add(pref_frame, text="Preferences")
+        
+        spacing = self.theme.get_spacing
+        
+        # XFreeRDP Path Configuration
+        path_frame = ttk.LabelFrame(pref_frame, text="XFreeRDP Configuration", 
+                                  padding=spacing("frame_pad"))
+        path_frame.pack(fill=tk.X, padx=spacing("medium"), pady=spacing("medium"))
+        
+        ttk.Label(path_frame, text="XFreeRDP Path:").grid(row=0, column=0, sticky=tk.W, 
+                                                         padx=(0, spacing("small")), 
+                                                         pady=spacing("small"))
+        self.xfreerdp_path_var = tk.StringVar(value=self.xfreerdp_path)
+        ttk.Entry(path_frame, textvariable=self.xfreerdp_path_var, width=60).grid(
+            row=0, column=1, sticky=tk.EW, padx=(0, spacing("small")), pady=spacing("small"))
+        
+        ttk.Button(path_frame, text="Browse", 
+                  command=self.browse_xfreerdp_path).grid(row=0, column=2, 
+                                                         padx=(spacing("small"), 0), 
+                                                         pady=spacing("small"))
+        
+        ttk.Button(path_frame, text="Test Path", 
+                  command=self.test_xfreerdp_path).grid(row=1, column=0, sticky=tk.W, 
+                                                       pady=(spacing("small"), 0))
+        
+        path_frame.grid_columnconfigure(1, weight=1)
+        
+        # Theme Configuration
+        theme_frame = ttk.LabelFrame(pref_frame, text="Appearance Settings", 
+                                   padding=spacing("frame_pad"))
+        theme_frame.pack(fill=tk.BOTH, expand=True, 
+                        padx=spacing("medium"), pady=(0, spacing("medium")))
+        
+        # Theme selection
+        ttk.Label(theme_frame, text="Theme:").grid(row=0, column=0, sticky=tk.W, 
+                                                  padx=(0, spacing("small")), 
+                                                  pady=spacing("small"))
+        self.theme_var = tk.StringVar(value=self.theme.current_theme)
+        theme_combo = ttk.Combobox(theme_frame, textvariable=self.theme_var, 
+                                 values=list(Theme.THEMES.keys()), 
+                                 width=20, state="readonly")
+        theme_combo.grid(row=0, column=1, sticky=tk.W, 
+                        padx=(0, spacing("small")), pady=spacing("small"))
+        theme_combo.bind('<<ComboboxSelected>>', self.on_theme_changed)
+        
+        # Theme description
+        ttk.Label(theme_frame, text="Description:").grid(row=1, column=0, sticky=tk.NW, 
+                                                        padx=(0, spacing("small")), 
+                                                        pady=spacing("small"))
+        self.theme_desc_var = tk.StringVar()
+        self.update_theme_description()
+        desc_label = ttk.Label(theme_frame, textvariable=self.theme_desc_var, 
+                             wraplength=400)
+        desc_label.grid(row=1, column=1, columnspan=2, sticky=tk.W, 
+                       padx=(0, spacing("small")), pady=spacing("small"))
+        
+        # Theme preview area
+        preview_frame = ttk.LabelFrame(theme_frame, text="Theme Preview", 
+                                     padding=spacing("small"))
+        preview_frame.grid(row=2, column=0, columnspan=3, sticky=tk.EW, 
+                         pady=(spacing("medium"), 0))
+        
+        # Preview elements
+        ttk.Label(preview_frame, text="Sample Text").grid(row=0, column=0, 
+                                                         padx=spacing("small"))
+        ttk.Button(preview_frame, text="Sample Button").grid(row=0, column=1, 
+                                                           padx=spacing("small"))
+        ttk.Entry(preview_frame, width=20).grid(row=0, column=2, 
+                                              padx=spacing("small"))
+        
+        # Control buttons
+        button_frame = ttk.Frame(theme_frame)
+        button_frame.grid(row=3, column=0, columnspan=3, pady=(spacing("medium"), 0))
+        
+        ttk.Button(button_frame, text="Preview Theme", 
+                  command=self.preview_theme).pack(side=tk.LEFT, 
+                                                  padx=(0, spacing("small")))
+        ttk.Button(button_frame, text="Apply & Save", 
+                  command=self.apply_and_save_preferences).pack(side=tk.LEFT, 
+                                                               padx=(0, spacing("small")))
+        ttk.Button(button_frame, text="Reset to Defaults", 
+                  command=self.reset_preferences).pack(side=tk.LEFT)
+        
+    def browse_xfreerdp_path(self):
+        """Browse for xfreerdp executable"""
+        initial_dir = os.path.dirname(self.xfreerdp_path_var.get())
+        filename = filedialog.askopenfilename(
+            title="Select XFreeRDP Executable",
+            initialdir=initial_dir,
+            filetypes=[("Executable files", "*"), ("All files", "*.*")]
+        )
+        if filename:
+            self.xfreerdp_path_var.set(filename)
+    
+    def test_xfreerdp_path(self):
+        """Test if the xfreerdp path is valid"""
+        path = self.xfreerdp_path_var.get()
+        if not os.path.exists(path):
+            messagebox.showerror("Error", f"Path does not exist: {path}")
+            return
+        
+        if not os.access(path, os.X_OK):
+            messagebox.showerror("Error", f"File is not executable: {path}")
+            return
+        
+        try:
+            result = subprocess.run([path, '--version'], 
+                                  capture_output=True, text=True, timeout=5)
+            if result.returncode == 0:
+                messagebox.showinfo("Success", f"XFreeRDP found!\n\n{result.stdout.strip()}")
+            else:
+                messagebox.showwarning("Warning", 
+                                     f"Command executed but returned error code {result.returncode}")
+        except subprocess.TimeoutExpired:
+            messagebox.showerror("Error", "Command timed out")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to test path: {e}")
+    
+    def on_theme_changed(self, event=None):
+        """Handle theme selection change"""
+        self.update_theme_description()
+    
+    def update_theme_description(self):
+        """Update theme description label"""
+        theme_name = self.theme_var.get()
+        theme_data = Theme.THEMES.get(theme_name, Theme.THEMES["Dark Professional"])
+        self.theme_desc_var.set(theme_data["description"])
+    
+    def preview_theme(self):
+        """Preview the selected theme without saving"""
+        theme_name = self.theme_var.get()
+        old_theme = self.theme.current_theme
+        
+        # Apply new theme
+        self.theme = Theme(theme_name)
+        self.apply_theme()
+        
+        # Update status
+        self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Previewing theme: {theme_name}")
+        
+        # Show preview dialog
+        result = messagebox.askyesno("Theme Preview", 
+                                   f"Do you like the '{theme_name}' theme?\n\n"
+                                   "Click 'Yes' to keep it or 'No' to revert.")
+        
+        if not result:
+            # Revert to old theme
+            self.theme = Theme(old_theme)
+            self.apply_theme()
+            self.theme_var.set(old_theme)
+            self.update_theme_description()
+            self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Reverted to theme: {old_theme}")
+    
+    def apply_and_save_preferences(self):
+        """Apply and save all preferences"""
+        # Update xfreerdp path
+        new_path = self.xfreerdp_path_var.get()
+        if new_path != self.xfreerdp_path:
+            self.xfreerdp_path = new_path
+            self.smartcard_manager = SmartcardManager(new_path)
+        
+        # Update theme
+        theme_name = self.theme_var.get()
+        self.theme = Theme(theme_name)
+        self.apply_theme()
+        
+        # Save to configuration
+        if "preferences" not in self.profiles:
+            self.profiles["preferences"] = {}
+        
+        self.profiles["preferences"]["xfreerdp_path"] = self.xfreerdp_path
+        self.profiles["preferences"]["theme"] = theme_name
+        
+        self.save_profiles()
+        
+        self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Preferences saved successfully")
+        messagebox.showinfo("Success", "Preferences have been saved successfully!")
+    
+    def reset_preferences(self):
+        """Reset all preferences to defaults"""
+        if messagebox.askyesno("Confirm Reset", 
+                              "This will reset all preferences to defaults. Continue?"):
+            self.xfreerdp_path_var.set("/usr/local/bin/xfreerdp")
+            self.theme_var.set("Dark Professional")
+            self.update_theme_description()
+            self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Preferences reset to defaults")
+    
     def refresh_smartcards(self):
         """Refresh the list of available smartcards"""
         def refresh_async():
             try:
                 self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Scanning for smartcards...")
-                self.smartcards = SmartcardManager.detect_smartcards()
+                self.smartcards = self.smartcard_manager.detect_smartcards()
                 
-                # Update the dropdown values
                 dropdown_values = ["None"]
                 for card in self.smartcards:
                     cn = card.get('cn', 'Unknown')
@@ -605,7 +860,6 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
                     display_name = f"{cn} ({reader})"
                     dropdown_values.append(display_name)
                 
-                # Update the combobox in the main thread
                 self.root.after(0, self._update_smartcard_dropdown, dropdown_values)
                 
                 status_msg = f"[{time.strftime('%H:%M:%S')}] Found {len(self.smartcards)} smartcard(s)"
@@ -615,7 +869,6 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
                 error_msg = f"[{time.strftime('%H:%M:%S')}] Smartcard scan failed: {e}"
                 self.root.after(0, lambda: self.status_var.set(error_msg))
         
-        # Run in background thread to avoid GUI freezing
         threading.Thread(target=refresh_async, daemon=True).start()
     
     def _update_smartcard_dropdown(self, values):
@@ -623,7 +876,6 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
         current_selection = self.smartcard_var.get()
         self.smartcard_combo['values'] = values
         
-        # Keep current selection if it's still valid, otherwise reset to "None"
         if current_selection not in values:
             self.smartcard_var.set("None")
 
@@ -633,7 +885,6 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
         if selection == "None":
             return ""
         
-        # Find the matching smartcard
         for card in self.smartcards:
             cn = card.get('cn', 'Unknown')
             reader = card.get('reader', 'Unknown Reader')
@@ -644,6 +895,7 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
         return ""
 
     def load_profiles(self) -> Dict[str, Any]:
+        """Load profiles from configuration file"""
         if os.path.exists(self.config_file):
             try:
                 with open(self.config_file, 'r') as f:
@@ -654,68 +906,58 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
         return {}
 
     def save_profiles(self):
+        """Save profiles to configuration file"""
         try:
             with open(self.config_file, 'w') as f:
                 json.dump(self.profiles, f, indent=2)
         except IOError as e:
             messagebox.showerror("Error", f"Failed to save profiles: {e}")
 
-    def preview_preferences(self):
-        """Preview the selected color and spacing profiles without saving"""
-        color_profile = self.color_profile_var.get()
-        spacing_profile = self.spacing_profile_var.get()
-        self.apply_color_profile(color_profile)
-        self.apply_spacing_profile(spacing_profile)
-        self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Previewing color: {color_profile}, spacing: {spacing_profile}")
-
-    def save_preferences(self):
-        """Save the selected color and spacing profiles to the configuration"""
-        color_profile = self.color_profile_var.get()
-        spacing_profile = self.spacing_profile_var.get()
-        self.current_color_profile = color_profile
-        self.current_spacing_profile = spacing_profile
-        self.profiles["preferences"] = self.profiles.get("preferences", {})
-        self.profiles["preferences"]["color_profile"] = color_profile
-        self.profiles["preferences"]["spacing_profile"] = spacing_profile
-        self.save_profiles()
-        self.apply_color_profile(color_profile)
-        self.apply_spacing_profile(spacing_profile)
-        self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Applied and saved color: {color_profile}, spacing: {spacing_profile}")
-
     def load_profile_list(self):
+        """Load profile names into the listbox"""
         self.profile_listbox.delete(0, tk.END)
         for profile_name in sorted(self.profiles.keys()):
             if profile_name != "preferences":
                 self.profile_listbox.insert(tk.END, profile_name)
 
     def on_profile_selected(self, event=None):
+        """Handle profile selection from listbox"""
         selected = self.profile_listbox.curselection()
         if selected:
             profile_name = self.profile_listbox.get(selected[0])
             self.set_settings(self.profiles[profile_name])
 
     def load_selected_profile(self):
+        """Load the currently selected profile"""
         self.on_profile_selected()
         if self.profile_listbox.curselection():
-            self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Loaded profile: {self.profile_listbox.get(tk.ACTIVE)}")
+            profile_name = self.profile_listbox.get(self.profile_listbox.curselection()[0])
+            self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Loaded profile: {profile_name}")
 
     def save_current_profile(self):
-        profile_name = simpledialog.askstring("Save Profile", "Enter profile name:", parent=self.root)
+        """Save current settings as a new profile"""
+        profile_name = simpledialog.askstring("Save Profile", 
+                                             "Enter profile name:", parent=self.root)
         if not profile_name:
             return
+            
         if profile_name in self.profiles and profile_name != "preferences":
-            if not messagebox.askyesno("Overwrite", f"Profile '{profile_name}' exists. Overwrite?"):
+            if not messagebox.askyesno("Overwrite", 
+                                     f"Profile '{profile_name}' exists. Overwrite?"):
                 return
+                
         self.profiles[profile_name] = self.get_current_settings()
         self.save_profiles()
         self.load_profile_list()
         self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Saved profile: {profile_name}")
 
     def delete_profile(self):
+        """Delete the selected profile"""
         selected = self.profile_listbox.curselection()
         if not selected:
             messagebox.showwarning("Warning", "No profile selected")
             return
+            
         profile_name = self.profile_listbox.get(selected[0])
         if messagebox.askyesno("Confirm Delete", f"Delete profile '{profile_name}'?"):
             del self.profiles[profile_name]
@@ -724,14 +966,17 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
             self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Deleted profile: {profile_name}")
 
     def new_profile(self):
+        """Clear form for new profile"""
         self.set_settings({})
         self.status_var.set(f"[{time.strftime('%H:%M:%S')}] New profile ready")
 
     def clear_form(self):
+        """Clear the form"""
         self.new_profile()
         self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Form cleared")
 
     def get_current_settings(self) -> Dict[str, Any]:
+        """Get current form settings as dictionary"""
         return {
             'server': self.server_var.get(),
             'port': self.port_var.get(),
@@ -750,6 +995,7 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
         }
 
     def set_settings(self, settings: Dict[str, Any]):
+        """Set form values from settings dictionary"""
         self.server_var.set(settings.get('server', ''))
         self.port_var.set(settings.get('port', '3389'))
         self.username_var.set(settings.get('username', ''))
@@ -764,7 +1010,6 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
         self.fips_var.set(settings.get('fips', False))
         self.session_timeout_var.set(settings.get('session_timeout', '30'))
         
-        # Set smartcard selection if it exists in current dropdown
         smartcard_setting = settings.get('smartcard', 'None')
         current_values = list(self.smartcard_combo['values'])
         if smartcard_setting in current_values:
@@ -783,7 +1028,9 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
         return has_upper and has_lower and has_digit and has_special
 
     def build_command(self) -> list:
-        cmd = ['/usr/local/bin/xfreerdp']
+        """Build xfreerdp command from current settings"""
+        cmd = [self.xfreerdp_path]
+        
         if self.server_var.get():
             cmd.extend(['/v:' + self.server_var.get()])
         if self.port_var.get() and self.port_var.get() != '3389':
@@ -803,7 +1050,6 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
         if self.fips_var.get():
             cmd.append('+fipsmode')
         
-        # Add smartcard parameter if a smartcard is selected
         smartcard_reader = self.get_selected_smartcard_reader()
         if smartcard_reader:
             cmd.append(f'/smartcard:{smartcard_reader}')
@@ -820,20 +1066,23 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
                 cmd.extend([f'/timeout:{timeout}'])
             except ValueError:
                 messagebox.showwarning("Warning", "Invalid session timeout value")
+        
         return cmd
 
     def show_command(self):
+        """Show the generated xfreerdp command"""
         cmd = self.build_command()
         command_str = ' '.join(cmd)
+        
         cmd_window = tk.Toplevel(self.root)
         cmd_window.title("Generated Command")
         cmd_window.geometry("800x200")
-        cmd_window.configure(bg=self.color_profiles[self.current_color_profile]["background"])
+        cmd_window.configure(bg=self.theme.get_color("primary_bg"))
         
         text_widget = tk.Text(cmd_window, wrap=tk.WORD, padx=10, pady=10, 
-                             bg=self.color_profiles[self.current_color_profile]["secondary_background"], 
-                             fg=self.color_profiles[self.current_color_profile]["text"], 
-                             font=("Segoe UI", 10))
+                             bg=self.theme.get_color("secondary_bg"), 
+                             fg=self.theme.get_color("text_primary"), 
+                             font=self.theme.get_font("monospace"))
         text_widget.pack(fill=tk.BOTH, expand=True)
         text_widget.insert('1.0', command_str)
         text_widget.config(state=tk.DISABLED)
@@ -843,9 +1092,11 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
             cmd_window.clipboard_append(command_str)
             messagebox.showinfo("Copied", "Command copied to clipboard")
         
-        ttk.Button(cmd_window, text="Copy to Clipboard", command=copy_command).pack(pady=10)
+        ttk.Button(cmd_window, text="Copy to Clipboard", 
+                  command=copy_command).pack(pady=10)
 
     def test_connection(self):
+        """Test network connectivity to server"""
         if not self.server_var.get():
             messagebox.showerror("Error", "Server address is required")
             return
@@ -857,15 +1108,22 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
                 status = f"[{time.strftime('%H:%M:%S')}] Server {self.server_var.get()} is "
                 status += "reachable" if result.returncode == 0 else "not reachable"
                 self.status_var.set(status)
-                messagebox.showinfo("Test Result", status)
+                
+                if result.returncode == 0:
+                    messagebox.showinfo("Test Result", f"✓ {self.server_var.get()} is reachable")
+                else:
+                    messagebox.showwarning("Test Result", f"✗ {self.server_var.get()} is not reachable")
+                    
             except (subprocess.TimeoutExpired, subprocess.SubprocessError) as e:
-                self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Connection test failed: {e}")
+                error_msg = f"[{time.strftime('%H:%M:%S')}] Connection test failed: {e}"
+                self.status_var.set(error_msg)
                 messagebox.showerror("Test Error", f"Connection test failed: {e}")
 
         threading.Thread(target=ping_test, daemon=True).start()
         self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Testing connection...")
 
     def connect(self):
+        """Establish RDP connection"""
         if not self.server_var.get():
             messagebox.showerror("Error", "Server address is required")
             return
@@ -873,12 +1131,16 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
             messagebox.showerror("Error", "Username is required")
             return
         
-        password = simpledialog.askstring("Password", "Enter your password:", show="*", parent=self.root)
+        password = simpledialog.askstring("Password", "Enter your password:", 
+                                        show="*", parent=self.root)
         if not password:
             messagebox.showerror("Error", "Password is required")
             return
+            
         if not self.validate_password(password):
-            messagebox.showerror("Error", "Password must be at least 8 characters with uppercase, lowercase, digits, and special characters")
+            messagebox.showerror("Error", 
+                               "Password must be at least 8 characters with uppercase, "
+                               "lowercase, digits, and special characters")
             return
 
         cmd = self.build_command()
@@ -894,23 +1156,23 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
                     'started': time.strftime('%H:%M:%S')
                 })
                 
-                self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Connected to {server_name} (Total: {len(self.connection_processes)})")
+                self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Connected to {server_name} "
+                                  f"(Total: {len(self.connection_processes)})")
                 self.update_disconnect_button()
                 
-                # Wait for this specific connection to end
                 connection_process.wait()
                 
-                # Remove from active connections
                 self.connection_processes = [conn for conn in self.connection_processes 
                                            if conn['process'] != connection_process]
                 
-                self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Connection to {server_name} closed (Active: {len(self.connection_processes)})")
+                self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Connection to {server_name} "
+                                  f"closed (Active: {len(self.connection_processes)})")
                 self.update_disconnect_button()
                 
             except Exception as e:
                 self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Connection to {server_name} failed: {e}")
-                messagebox.showerror("Connection Error", f"Failed to start connection to {server_name}: {e}")
-                # Remove failed connection from list
+                messagebox.showerror("Connection Error", 
+                                   f"Failed to start connection to {server_name}: {e}")
                 self.connection_processes = [conn for conn in self.connection_processes 
                                            if conn.get('process') != connection_process]
                 self.update_disconnect_button()
@@ -919,21 +1181,22 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
         self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Connecting to {server_name}...")
 
     def update_disconnect_button(self):
-        """Update disconnect button text and state based on active connections"""
+        """Update disconnect button state"""
         active_count = len(self.connection_processes)
         if active_count > 0:
-            self.disconnect_btn.config(text=f"Disconnect All ({active_count})", state=tk.NORMAL)
+            self.disconnect_btn.config(text=f"Disconnect All ({active_count})", 
+                                     state=tk.NORMAL)
         else:
             self.disconnect_btn.config(text="Disconnect All", state=tk.DISABLED)
 
     def disconnect_all(self):
-        """Disconnect all active RDP connections"""
+        """Disconnect all active connections"""
         if not self.connection_processes:
             messagebox.showinfo("Info", "No active connections to disconnect")
             return
             
         disconnected_count = 0
-        for conn in self.connection_processes[:]:  # Create a copy to iterate over
+        for conn in self.connection_processes[:]:
             try:
                 conn['process'].terminate()
                 disconnected_count += 1
@@ -941,11 +1204,12 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
                 print(f"Error disconnecting from {conn['server']}: {e}")
         
         self.connection_processes.clear()
-        self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Disconnected {disconnected_count} connection(s)")
+        self.status_var.set(f"[{time.strftime('%H:%M:%S')}] "
+                          f"Disconnected {disconnected_count} connection(s)")
         self.update_disconnect_button()
 
     def show_connections(self):
-        """Show a window with all active connections"""
+        """Show active connections window"""
         if not self.connection_processes:
             messagebox.showinfo("Active Connections", "No active connections")
             return
@@ -953,30 +1217,25 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
         conn_window = tk.Toplevel(self.root)
         conn_window.title("Active RDP Connections")
         conn_window.geometry("600x300")
-        conn_window.configure(bg=self.color_profiles[self.current_color_profile]["background"])
+        conn_window.configure(bg=self.theme.get_color("primary_bg"))
         
-        # Create treeview for connection list
         columns = ('Server', 'Started', 'Status')
         tree = ttk.Treeview(conn_window, columns=columns, show='headings', height=10)
         
-        # Define headings
         tree.heading('Server', text='Server')
         tree.heading('Started', text='Started')
         tree.heading('Status', text='Status')
         
-        # Configure column widths
         tree.column('Server', width=200)
         tree.column('Started', width=100)
         tree.column('Status', width=100)
         
-        # Populate with active connections
         for i, conn in enumerate(self.connection_processes):
             status = "Running" if conn['process'].poll() is None else "Closed"
             tree.insert('', 'end', values=(conn['server'], conn['started'], status))
         
         tree.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         
-        # Buttons frame
         btn_frame = ttk.Frame(conn_window)
         btn_frame.pack(fill=tk.X, padx=10, pady=(0, 10))
         
@@ -989,7 +1248,6 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
             item = tree.item(selection[0])
             server_name = item['values'][0]
             
-            # Find and disconnect the selected connection
             for conn in self.connection_processes[:]:
                 if conn['server'] == server_name:
                     try:
@@ -997,27 +1255,34 @@ This ensures proper Kerberos authentication in FIPS-compliant environments."""
                         self.connection_processes.remove(conn)
                         tree.delete(selection[0])
                         self.update_disconnect_button()
-                        self.status_var.set(f"[{time.strftime('%H:%M:%S')}] Disconnected from {server_name}")
+                        self.status_var.set(f"[{time.strftime('%H:%M:%S')}] "
+                                          f"Disconnected from {server_name}")
                         break
                     except Exception as e:
-                        messagebox.showerror("Error", f"Failed to disconnect from {server_name}: {e}")
+                        messagebox.showerror("Error", 
+                                           f"Failed to disconnect from {server_name}: {e}")
         
         def refresh_list():
-            # Clear and repopulate the tree
             for item in tree.get_children():
                 tree.delete(item)
             for conn in self.connection_processes:
                 status = "Running" if conn['process'].poll() is None else "Closed"
                 tree.insert('', 'end', values=(conn['server'], conn['started'], status))
         
-        ttk.Button(btn_frame, text="Disconnect Selected", command=disconnect_selected).pack(side=tk.LEFT, padx=(0, 10))
-        ttk.Button(btn_frame, text="Refresh", command=refresh_list).pack(side=tk.LEFT, padx=(0, 10))
-        ttk.Button(btn_frame, text="Close", command=conn_window.destroy).pack(side=tk.RIGHT)
+        ttk.Button(btn_frame, text="Disconnect Selected", 
+                  command=disconnect_selected).pack(side=tk.LEFT, padx=(0, 10))
+        ttk.Button(btn_frame, text="Refresh", 
+                  command=refresh_list).pack(side=tk.LEFT, padx=(0, 10))
+        ttk.Button(btn_frame, text="Close", 
+                  command=conn_window.destroy).pack(side=tk.RIGHT)
+
 
 def main():
+    """Main application entry point"""
     root = tk.Tk()
     app = XFreeRDPWrapper(root)
     root.mainloop()
+
 
 if __name__ == "__main__":
     main()
