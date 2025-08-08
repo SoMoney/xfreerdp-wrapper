@@ -97,7 +97,7 @@ Ensure the following dependencies are installed on your system before building *
 
 ## **Known Issues**
 
-- Modular Mode is Broken
-- Themes can be saved but tiy will need to restart the application.
-- To work, xfreerdp must be installed into /usr/local/bin/xfreerdp 
+- Modular Mode is Broken (and disabled)
+- Themes can be saved application may need a restart to see it.
+- Xfreerdp must be installed into /usr/local/bin/xfreerdp by default but in the Prefrences you could try pointint to your own xfreeinstall location. 
 
