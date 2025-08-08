@@ -1,12 +1,11 @@
-# **ZRDP: An XFreeRDP GUI Wrapper written in python**
+# **ZRDP: A XFreeRDP GUI Wrapper written in python for FIPS Environments**
 
 ## **Product Summary**
-ZRDP is an XFreeRDP Wrapper written in python to offer users a graphical user interface (GUI) for managing multiple RDP (Remote Desktop Protocol) connectionsi, and includs support for **FIPS** and **smartcard authentication**.
+ZRDP is an XFreeRDP Wrapper written in python to offer users a graphical user interface (GUI) for managing multiple RDP (Remote Desktop Protocol) connectionsi, and includes support for **FIPS** and **SmartCard/Yubikey authentication**.
 
 ### **Key Features**
 - **GUI Design**:
-  - Themes (buggy).
-  - Customizable spacing profiles (Compact, Standard, Spacious).
+  - Customizable profiles (Color, Compact, Standard, Spacious).
 
 - **Smartcard / Yubikey Management**:
   - Full support for **FIPS 140-2**
